@@ -393,7 +393,8 @@
         <div class="aiu-info">IVA: <span>19%</span> solo sobre Utilidad</div>
       </div>
       <div class="field" style="margin-top:4px"><label>Descuento global (%)</label><input id="cfg-desc" type="number" value="0" min="0" max="100" step="0.5" oninput="render()" /></div>
-      <div class="field" style="margin-top:6px"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="cfg-desglose" onchange="render()"> Incluir desglose de componentes en la cotización</label></div>
+      <div class="field" style="margin-top:6px"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="cfg-desglose" onchange="render()"> Componentes con precios</label></div>
+      <div class="field" style="margin-top:2px"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="cfg-desglose-sinprecios" onchange="render()"> Componentes sin precios</label></div>
 
       <div class="sec-label" style="margin-top:8px">General</div>
       <div class="field"><label>Moneda</label>
@@ -858,7 +859,22 @@ function renderSrvActivos() {
   const abiertos = new Set([...c.querySelectorAll('.srv-comps-body:not(.hidden)')].map(el => el.closest('.srv-comps')?.dataset.id));
   if (!items.length) { c.innerHTML = `<div style="color:var(--gris);font-size:11px;text-align:center;padding:12px 0">Sin ítems aún</div>`; return; }
   c.innerHTML = '';
+  // Ordenar igual que el documento: sgOrderManual → categoría → orden de ingreso
+  const _sgMap = {};
   items.forEach(it => {
+    const _cat = getCatDeItem(it);
+    const _sg  = getSuperGrupo(_cat);
+    if (!_sgMap[_sg]) _sgMap[_sg] = { cats: {}, catOrder: [] };
+    if (!_sgMap[_sg].cats[_cat]) { _sgMap[_sg].cats[_cat] = []; _sgMap[_sg].catOrder.push(_cat); }
+    _sgMap[_sg].cats[_cat].push(it);
+  });
+  const _sgOrdered = [...sgOrderManual.filter(sg => _sgMap[sg])];
+  Object.keys(_sgMap).forEach(sg => { if (!_sgOrdered.includes(sg)) _sgOrdered.push(sg); });
+  const _orderedItems = [];
+  _sgOrdered.forEach(sg => {
+    _sgMap[sg].catOrder.forEach(cat => _sgMap[sg].cats[cat].forEach(it => _orderedItems.push(it)));
+  });
+  _orderedItems.forEach(it => {
     const sub = it.cant * it.precio;
     const d = document.createElement('div');
     d.className = 'srv-item';
@@ -994,6 +1010,7 @@ function render() {
   /* doc tabla */
   const tbody = document.getElementById('d-tbody');
   const showDesglose = document.getElementById('cfg-desglose')?.checked;
+  const showDesgloseSin = document.getElementById('cfg-desglose-sinprecios')?.checked;
   if (!items.length) {
     tbody.innerHTML = `<tr><td colspan="5"><div class="empty-cot"><div class="empty-cot-icon">⬡</div>Agrega ítems desde el panel "Catálogo"</div></td></tr>`;
   } else {
@@ -1042,7 +1059,7 @@ function render() {
             <td class="right">${fmt(it.precio, mon)}</td>
             <td class="right"><strong>${fmt(rowSub, mon)}</strong></td>
           </tr>`;
-          if (showDesglose && (it.componentes||[]).length) {
+          if ((showDesglose || showDesgloseSin) && (it.componentes||[]).length) {
             const ref = it.ref_qty || 1;
             it.componentes.forEach(c => {
               const dc = c.cant_ov != null ? c.cant_ov : c.cant * it.cant / ref;
@@ -1051,8 +1068,8 @@ function render() {
                 <td class="comp-ind">${esc(c.nombre||'')}</td>
                 <td class="und-cell">${esc(c.und||'')}</td>
                 <td class="right">${fmtCant(dc)}</td>
-                <td class="right">${fmt(c.vr_unit||0, mon)}</td>
-                <td class="right">${fmt(Math.round(tot), mon)}</td>
+                <td class="right">${showDesglose ? fmt(c.vr_unit||0, mon) : ''}</td>
+                <td class="right">${showDesglose ? fmt(Math.round(tot), mon) : ''}</td>
               </tr>`;
             });
           }
@@ -1253,6 +1270,8 @@ function estadoActual() {
       desc:    document.getElementById('cfg-desc').value,
       moneda:  document.getElementById('cfg-moneda')?.value || 'COP',
       validez: document.getElementById('cfg-validez')?.value || '30',
+      desglose:    document.getElementById('cfg-desglose')?.checked || false,
+      desgloseSin: document.getElementById('cfg-desglose-sinprecios')?.checked || false,
     },
     savedAt: new Date().toISOString(),
   };
@@ -1365,6 +1384,8 @@ function cargarEstado(state, key = null) {
     document.getElementById('cfg-desc').value   = state.config.desc    ?? 0;
     if (document.getElementById('cfg-moneda'))  document.getElementById('cfg-moneda').value  = state.config.moneda  || 'COP';
     if (document.getElementById('cfg-validez')) document.getElementById('cfg-validez').value = state.config.validez || '30';
+    if (document.getElementById('cfg-desglose')) document.getElementById('cfg-desglose').checked = state.config.desglose || false;
+    if (document.getElementById('cfg-desglose-sinprecios')) document.getElementById('cfg-desglose-sinprecios').checked = state.config.desgloseSin || false;
   }
   renderCondiciones();
   render();
