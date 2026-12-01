@@ -1067,7 +1067,7 @@ function render() {
               html += `<tr class="comp-sub-row">
                 <td class="comp-ind">${esc(c.nombre||'')}</td>
                 <td class="und-cell">${esc(c.und||'')}</td>
-                <td class="right">${fmtCant(dc)}</td>
+                <td class="right">${showDesglose ? fmtCant(dc) : ''}</td>
                 <td class="right">${showDesglose ? fmt(c.vr_unit||0, mon) : ''}</td>
                 <td class="right">${showDesglose ? fmt(Math.round(tot), mon) : ''}</td>
               </tr>`;
